@@ -20,6 +20,26 @@ public static class TaskSchedulerHelper
             ? PackageHelper.AliasExePath
             : (Environment.ProcessPath ?? Path.Combine(AppConfig.AppDirectory, "AutoCamBrightness.exe"));
 
+    /// <summary>
+    /// WorkingDirectory passed to Task Scheduler and WScript.Shell shortcuts MUST exist on the
+    /// real (unvirtualized) filesystem; inside MSIX, LocalAppData writes are virtualized into
+    /// LocalCache, so use the real user profile folder instead.
+    /// </summary>
+    private static string SafeWorkingDirectory
+    {
+        get
+        {
+            if (PackageHelper.IsPackaged)
+            {
+                string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                return !string.IsNullOrWhiteSpace(profile) && Directory.Exists(profile)
+                    ? profile
+                    : Environment.SystemDirectory;
+            }
+            return Path.GetDirectoryName(ExePath) ?? AppContext.BaseDirectory;
+        }
+    }
+
     public static bool TaskExists(string name) => RunSchtasks($"/Query /TN \"{name}\"", out _) == 0;
 
     public static bool IsTaskPointingToCurrentExe(string name)
@@ -28,9 +48,12 @@ public static class TaskSchedulerHelper
         {
             return false;
         }
-        string expected = Esc(ExePath);
-        return xml.Contains($"<Command>{expected}</Command>", StringComparison.OrdinalIgnoreCase) ||
-               xml.Contains($"<Command>\"{expected}\"</Command>", StringComparison.OrdinalIgnoreCase);
+        string expectedExe = Esc(ExePath);
+        string expectedDir = Esc(SafeWorkingDirectory);
+        bool cmdMatch = xml.Contains($"<Command>{expectedExe}</Command>", StringComparison.OrdinalIgnoreCase) ||
+                        xml.Contains($"<Command>\"{expectedExe}\"</Command>", StringComparison.OrdinalIgnoreCase);
+        bool dirMatch = xml.Contains($"<WorkingDirectory>{expectedDir}</WorkingDirectory>", StringComparison.OrdinalIgnoreCase);
+        return cmdMatch && dirMatch;
     }
 
     public static bool InstallMainTask(out string? error)
@@ -91,14 +114,19 @@ public static class TaskSchedulerHelper
         try
         {
             string exe = ExePath;
-            string workDir = PackageHelper.IsPackaged
-            ? PackageHelper.DataDirectory
-            : (Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory);
-            string programsDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            string workDir = SafeWorkingDirectory;
+
+            // Inside MSIX (Microsoft Store), %APPDATA%\Microsoft\Windows\Start Menu\Programs is
+            // virtualized into LocalCache\Roaming where Explorer never sees .lnk hotkeys.
+            // Desktop is unvirtualized in MSIX AND Explorer natively registers .lnk hotkeys there.
+            string targetFolder = PackageHelper.IsPackaged
+                ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+                : Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+
             string fileName = I18n.IsTr
-                ? "Parlaklığı Otomatik Ayarla (Anlık).lnk"
-                : "AutoCamBrightness (Instant).lnk";
-            string fullPath = Path.Combine(programsDir, fileName);
+                ? "AutoCamBrightness — Parlaklığı Ayarla.lnk"
+                : "AutoCamBrightness — Adjust Now.lnk";
+            string fullPath = Path.Combine(targetFolder, fileName);
 
             Type? wshType = Type.GetTypeFromProgID("WScript.Shell");
             if (wshType is null)
@@ -107,16 +135,23 @@ public static class TaskSchedulerHelper
                 return false;
             }
 
+            string bundledIco = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+            string iconLocation = File.Exists(bundledIco)
+                ? bundledIco + ",0"
+                : (File.Exists(exe) && !PackageHelper.IsPackaged
+                    ? exe + ",0"
+                    : Path.Combine(Environment.SystemDirectory, "imageres.dll") + ",109");
+
             dynamic wsh = Activator.CreateInstance(wshType)!;
             dynamic sc = wsh.CreateShortcut(fullPath);
             sc.TargetPath = exe;
             sc.Arguments = "--now";
             sc.WorkingDirectory = workDir;
             sc.Description = I18n.T(
-                "Silently measures ambient light via webcam and adjusts display brightness",
-                "Webcam ile ortam ışığını ölçerek ekran parlaklığını penceresiz ayarlar");
+                "Silently measures ambient light via webcam and adjusts display brightness (Ctrl+Alt+B)",
+                "Webcam ile ortam ışığını ölçerek ekran parlaklığını penceresiz ayarlar (Ctrl+Alt+B)");
             sc.Hotkey = hotkey;
-            sc.IconLocation = Path.Combine(Environment.SystemDirectory, "imageres.dll") + ",109";
+            sc.IconLocation = iconLocation;
             sc.Save();
 
             shortcutPath = fullPath;
@@ -154,9 +189,7 @@ public static class TaskSchedulerHelper
     {
         string sid = WindowsIdentity.GetCurrent().User!.Value;
         string exe = ExePath;
-        string workDir = PackageHelper.IsPackaged
-            ? PackageHelper.DataDirectory
-            : (Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory);
+        string workDir = SafeWorkingDirectory;
         string battery = disallowOnBattery ? "true" : "false";
 
         return $"""

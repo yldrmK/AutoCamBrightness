@@ -112,6 +112,7 @@ internal sealed class GuiForm : Form
     private NumericUpDown _numLuxGamma = null!;
 
     private Button _btnSaveAdv = null!;
+    private Button _btnResetAdv = null!;
     private Button _btnOpenLog = null!;
     private Button _btnOpenConfig = null!;
     private Label _lblAdvStatus = null!;
@@ -119,6 +120,18 @@ internal sealed class GuiForm : Form
     public GuiForm(AppConfig config)
     {
         _config = config;
+
+        try
+        {
+            if (Environment.ProcessPath is { Length: > 0 } procPath && File.Exists(procPath))
+            {
+                Icon = Icon.ExtractAssociatedIcon(procPath);
+            }
+        }
+        catch
+        {
+            // Ignore icon extraction errors
+        }
 
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -881,7 +894,7 @@ internal sealed class GuiForm : Form
 
         _btnSaveAdv = new Button
         {
-            Width = 185,
+            Width = 170,
             Height = 30,
             BackColor = Color.FromArgb(40, 108, 214),
             ForeColor = Color.White,
@@ -891,9 +904,18 @@ internal sealed class GuiForm : Form
         _btnSaveAdv.FlatAppearance.BorderSize = 0;
         _btnSaveAdv.Click += (_, _) => SaveAdvancedSettings();
 
+        _btnResetAdv = new Button
+        {
+            Width = 140,
+            Height = 30,
+            Margin = new Padding(0, 0, 8, 0),
+            Cursor = Cursors.Hand
+        };
+        _btnResetAdv.Click += (_, _) => ResetAllSettingsToDefaults();
+
         _btnOpenLog = new Button
         {
-            Width = 135,
+            Width = 120,
             Height = 30,
             Margin = new Padding(0, 0, 8, 0)
         };
@@ -901,7 +923,7 @@ internal sealed class GuiForm : Form
 
         _btnOpenConfig = new Button
         {
-            Width = 120,
+            Width = 110,
             Height = 30,
             Margin = new Padding(0, 0, 8, 0)
         };
@@ -911,10 +933,11 @@ internal sealed class GuiForm : Form
         {
             AutoSize = true,
             ForeColor = Color.FromArgb(30, 130, 75),
-            Margin = new Padding(0, 6, 12, 0)
+            Margin = new Padding(0, 6, 10, 0)
         };
 
         bottomPanel.Controls.Add(_btnSaveAdv);
+        bottomPanel.Controls.Add(_btnResetAdv);
         bottomPanel.Controls.Add(_btnOpenLog);
         bottomPanel.Controls.Add(_btnOpenConfig);
         bottomPanel.Controls.Add(_lblAdvStatus);
@@ -997,7 +1020,7 @@ internal sealed class GuiForm : Form
                 "Nasıl kalibre edilir: Odayı istediğiniz ışığa getirin -> '1. Şu Anki Işığı Ölç'e basın -> Sürgüyle gözünüze en rahat gelen parlaklığı seçin -> '2. Eğriye Ekle / Kaydet'e basın. (Karanlık, normal ve aydınlık için 3-4 nokta yeterlidir.)");
 
             _btnSaveCurve.Text = I18n.T("Save Table", "Tabloyu Kaydet");
-            _btnResetCurve.Text = I18n.T("Reset Default Curve", "Varsayılan Eğriye Dön");
+            _btnResetCurve.Text = I18n.T("Reset to Defaults", "Varsayılana Dön");
             _btnDeletePoint.Text = I18n.T("Delete Selected", "Seçili Satırı Sil");
 
             // Tab 3
@@ -1051,9 +1074,10 @@ internal sealed class GuiForm : Form
             _lblLuxScaleK.Text = I18n.T("Lux Scale Factor (K):", "Lux Ölçek Katsayısı (K):");
             _lblLuxGamma.Text = I18n.T("Lux Gamma Exponent (Gamma):", "Lux Gama Üssü (Gamma):");
 
-            _btnSaveAdv.Text = I18n.T("Save Advanced Settings", "Gelişmiş Ayarları Kaydet");
-            _btnOpenLog.Text = I18n.T("Open Log File", "Log Dosyasını Aç");
-            _btnOpenConfig.Text = I18n.T("Open config.json", "config.json Aç");
+            _btnSaveAdv.Text = I18n.T("Save Settings", "Ayarları Kaydet");
+            _btnResetAdv.Text = I18n.T("Reset Defaults", "Varsayılana Dön");
+            _btnOpenLog.Text = I18n.T("Open Log", "Log Aç");
+            _btnOpenConfig.Text = I18n.T("config.json", "config.json Aç");
 
             RefreshCalibrationGridFromConfig();
             RefreshCurrentScreenBrightnessSlider();
@@ -1270,20 +1294,86 @@ internal sealed class GuiForm : Form
 
     private void ResetCurveToDefaults()
     {
-        if (_config.Mode == CalibrationMode.DirectSensorY)
-        {
-            _config.SensorCurve = AppConfig.CreateDefaultSensorCurve();
-        }
-        else
-        {
-            _config.LuxBrightnessCurve = new AppConfig().LuxBrightnessCurve;
-        }
+        var confirm = MessageBox.Show(
+            this,
+            I18n.T(
+                "Reset calibration curves and min/max brightness limits back to default values?",
+                "Kalibrasyon eğrisini ve min/maks parlaklık sınırlarını varsayılan ayarlara döndürmek istiyor musunuz?"),
+            I18n.T("Reset Calibration", "Kalibrasyonu Sıfırla"),
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (confirm != DialogResult.Yes) return;
+
+        var def = new AppConfig();
+        _config.SensorCurve = AppConfig.CreateDefaultSensorCurve();
+        _config.LuxBrightnessCurve = def.LuxBrightnessCurve;
+        _config.MinBrightness = def.MinBrightness;
+        _config.MaxBrightness = def.MaxBrightness;
+        _config.LuxCalibrationScaleK = def.LuxCalibrationScaleK;
+        _config.LuxCalibrationGamma = def.LuxCalibrationGamma;
         _config.Save();
+
+        LoadConfigIntoControls();
         RefreshCalibrationGridFromConfig();
         _lblCalibHint.ForeColor = Color.FromArgb(30, 130, 75);
         _lblCalibHint.Text = I18n.T(
-            "Default curve restored and saved.",
-            "Varsayılan eğri yüklendi ve kaydedildi.");
+            "Default calibration settings restored and saved.",
+            "Varsayılan kalibrasyon ayarları yüklendi ve kaydedildi.");
+    }
+
+    private void ResetAllSettingsToDefaults()
+    {
+        var confirm = MessageBox.Show(
+            this,
+            I18n.T(
+                "Reset all sensor, exposure, threshold, and calibration settings back to factory defaults?",
+                "Tüm sensör, pozlama, eşik ve kalibrasyon ayarlarını varsayılan değerlere döndürmek istiyor musunuz?"),
+            I18n.T("Reset All Settings", "Tüm Ayarları Sıfırla"),
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (confirm != DialogResult.Yes) return;
+
+        string keepLang = _config.Language;
+        bool keepPeriodic = _config.PeriodicEnabled;
+        int keepInterval = _config.PeriodicIntervalMinutes;
+
+        var def = new AppConfig();
+        _config.Language = keepLang;
+        _config.FirstRunPromptShown = true;
+        _config.CameraNameFilter = "";
+        _config.Mode = CalibrationMode.DirectSensorY;
+        _config.WarmupFrames = def.WarmupFrames;
+        _config.SampleFrames = def.SampleFrames;
+        _config.WaitForStableExposure = def.WaitForStableExposure;
+        _config.StabilityThresholdY = def.StabilityThresholdY;
+        _config.UseFixedExposureIfSupported = def.UseFixedExposureIfSupported;
+        _config.FixedExposureLog2Sec = def.FixedExposureLog2Sec;
+        _config.LockBacklightAndWhiteBalance = def.LockBacklightAndWhiteBalance;
+        _config.PeripheryWeightPercent = def.PeripheryWeightPercent;
+        _config.LuxCalibrationScaleK = def.LuxCalibrationScaleK;
+        _config.LuxCalibrationGamma = def.LuxCalibrationGamma;
+        _config.MinBrightness = def.MinBrightness;
+        _config.MaxBrightness = def.MaxBrightness;
+        _config.MinChangeThreshold = def.MinChangeThreshold;
+        _config.SmoothTransition = def.SmoothTransition;
+        _config.WakeDelayMs = def.WakeDelayMs;
+        _config.CooldownSeconds = def.CooldownSeconds;
+        _config.PeriodicEnabled = keepPeriodic;
+        _config.PeriodicIntervalMinutes = keepInterval;
+        _config.PeriodicPauseOnBattery = def.PeriodicPauseOnBattery;
+        _config.PeriodicSkipWhenIdleMinutes = def.PeriodicSkipWhenIdleMinutes;
+        _config.RespectManualOverride = def.RespectManualOverride;
+        _config.ManualOverridePauseMinutes = def.ManualOverridePauseMinutes;
+        _config.SensorCurve = AppConfig.CreateDefaultSensorCurve();
+        _config.LuxBrightnessCurve = def.LuxBrightnessCurve;
+        _config.Save();
+
+        LoadConfigIntoControls();
+        ApplyLocalization();
+        _lblAdvStatus.ForeColor = Color.FromArgb(30, 130, 75);
+        _lblAdvStatus.Text = I18n.T("Defaults restored", "Varsayılanlara dönüldü");
     }
 
     private void UpdatePeriodicControlsEnabled()
@@ -1547,31 +1637,16 @@ internal sealed class GuiForm : Form
 
     private void OnFormFirstShown(object? sender, EventArgs e)
     {
-        bool mainExists = TaskSchedulerHelper.TaskExists(TaskSchedulerHelper.MainTaskName);
-
-        // If user moved the exe to a different folder after installing the task, auto-heal the registered path
-        if (mainExists && !TaskSchedulerHelper.IsTaskPointingToCurrentExe(TaskSchedulerHelper.MainTaskName))
-        {
-            if (TaskSchedulerHelper.InstallMainTask(out _))
-            {
-                TaskSchedulerHelper.ApplyPeriodicTask(_config, out _);
-                RefreshTaskStatusBadge();
-                _lblHeadline.Text = I18n.T(
-                    "Auto-updated scheduled task path to match new executable location.",
-                    "Uygulama taşındığı için otomatik görev yolu yeni konuma güncellendi.");
-            }
-            return;
-        }
-
-        if (!mainExists && !_config.FirstRunPromptShown)
+        // Always show the setup prompt once on a fresh installation (Store or standalone)
+        if (!_config.FirstRunPromptShown)
         {
             _config.FirstRunPromptShown = true;
             _config.Save();
 
             string promptMsg = I18n.T(
-                "Would you like to enable automatic brightness adjustment at Windows startup and when waking from sleep/hibernate?\n\n(No background process stays running — you can remove this anytime with one click.)",
-                "Windows açıldığında ve uyku / hazırda bekleme modundan uyandığında ekran parlaklığının otomatik ayarlanmasını etkinleştirmek ister misiniz?\n\n(Arka planda sürekli çalışan bir süreç kalmaz — istediğiniz an tek tıkla kaldırabilirsiniz.)");
-            string promptTitle = I18n.T("Enable Automatic Startup & Wake?", "Otomatik Başlatma Etkinleştirilsin mi?");
+                "Welcome to AutoCamBrightness!\n\nWould you like to enable automatic brightness adjustment at Windows startup and when waking from sleep/hibernate (plus a Ctrl+Alt+B instant shortcut)?\n\n(No background process stays running — you can toggle this anytime on the main screen.)",
+                "AutoCamBrightness'a hoş geldiniz!\n\nWindows açıldığında ve uyku / hazırda bekleme modundan uyandığında ekran parlaklığının otomatik ayarlanmasını (ve Ctrl+Alt+B anlık ayar kısayolunu) etkinleştirmek ister misiniz?\n\n(Arka planda sürekli çalışan bir süreç kalmaz — istediğiniz an ana ekrandan kapatabilirsiniz.)");
+            string promptTitle = I18n.T("Enable Automatic Brightness & Shortcut?", "Otomatik Başlatma ve Kısayol Etkinleştirilsin mi?");
 
             var answer = MessageBox.Show(
                 this,
@@ -1583,6 +1658,29 @@ internal sealed class GuiForm : Form
             if (answer == DialogResult.Yes)
             {
                 InstallTasksFromGui();
+                TaskSchedulerHelper.CreateHotkeyShortcut("Ctrl+Alt+B", out _, out _);
+            }
+            else
+            {
+                TaskSchedulerHelper.DeleteTask(TaskSchedulerHelper.MainTaskName, out _);
+                TaskSchedulerHelper.DeleteTask(TaskSchedulerHelper.PeriodicTaskName, out _);
+                RefreshTaskStatusBadge();
+            }
+            return;
+        }
+
+        bool mainExists = TaskSchedulerHelper.TaskExists(TaskSchedulerHelper.MainTaskName);
+
+        // Auto-heal scheduled task path & WorkingDirectory after app updates or moved executable
+        if (mainExists && !TaskSchedulerHelper.IsTaskPointingToCurrentExe(TaskSchedulerHelper.MainTaskName))
+        {
+            if (TaskSchedulerHelper.InstallMainTask(out _))
+            {
+                TaskSchedulerHelper.ApplyPeriodicTask(_config, out _);
+                RefreshTaskStatusBadge();
+                _lblHeadline.Text = I18n.T(
+                    "Auto-updated scheduled task configuration for current version.",
+                    "Otomatik görev yapılandırması güncel sürüme göre onarıldı.");
             }
         }
     }
@@ -1672,11 +1770,14 @@ internal sealed class GuiForm : Form
 
     private void CreateHotkeyFromGui()
     {
-        if (TaskSchedulerHelper.CreateHotkeyShortcut("Ctrl+Alt+B", out _, out string? err))
+        if (TaskSchedulerHelper.CreateHotkeyShortcut("Ctrl+Alt+B", out string? path, out string? err))
         {
+            string where = PackageHelper.IsPackaged
+                ? I18n.T("Desktop shortcut + Ctrl+Alt+B", "Masaüstü kısayolu + Ctrl+Alt+B")
+                : $"Ctrl + Alt + B ({Path.GetFileName(path)})";
             _lblHeadline.Text = I18n.T(
-                "Instant hotkey registered: Ctrl + Alt + B",
-                "Anlık klavye kısayolu tanımlandı: Ctrl + Alt + B");
+                $"Instant shortcut ready: {where}",
+                $"Anlık ayar kısayolu oluşturuldu: {where}");
         }
         else
         {

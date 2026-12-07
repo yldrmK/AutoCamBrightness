@@ -18,7 +18,7 @@ param(
     [Parameter(Mandatory = $true)][string]$IdentityName,
     [Parameter(Mandatory = $true)][string]$Publisher,
     [Parameter(Mandatory = $true)][string]$PublisherDisplayName,
-    [string]$Version = "1.0.3.0",
+    [string]$Version = "1.0.4.0",
     [string]$OutDir
 )
 
@@ -50,7 +50,7 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 Write-Host "==> Copying assets and rendering manifest..."
 $assetsOut = Join-Path $layout "Assets"
 New-Item -ItemType Directory -Force -Path $assetsOut | Out-Null
-Copy-Item (Join-Path $pkgRoot "Assets\*.png") -Destination $assetsOut -Force
+Copy-Item (Join-Path $pkgRoot "Assets\*.png"), (Join-Path $pkgRoot "Assets\*.ico") -Destination $assetsOut -Force
 
 function Esc([string]$s) { [System.Security.SecurityElement]::Escape($s) }
 $xml = Get-Content (Join-Path $pkgRoot "AppxManifest.template.xml") -Raw
