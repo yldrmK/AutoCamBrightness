@@ -1,0 +1,53 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p14: fix dark-scene measurement. Keep changes focused
+(WebcamLightSensor.cs, AppConfig.cs, Program.cs selftest only if needed).
+
+Measured facts (this camera, docs/olcumler/*.txt, values = EffectiveY):
+- Exposure -5 (current default) reads 0 in every dim/dark scene -> cannot tell dark room from desk lamp.
+- Exposure -3: full dark 0 | desk lamp lighting only the desk ~20 | evening ceiling lamp ~70 | daytime room clips -> bracket.
+- Exposure -2: desk lamp ~48 (ratio -2/-3 ~ 2.4 near black). Exposure -1 reads LOWER than -2 (driver limit) -> never use -1.
+- Small lamp pointing into the camera at -3: EffectiveY ~30, clipped 1.3-1.7%, center (face) 5-8 -> false "bright" reading (flare).
+
+Changes:
+1. Base exposure -3.
+   - AppConfig.FixedExposureLog2Sec default -5 -> -3. Validate clamp upper bound -1 -> -2.
+   - Highlight bracket stays as is (clipped > 2% -> step down up to 2 steps, normalize with ExposureStepRatio 1.9,
+     curve value clamped to 255). Bright daylight saturating at 255 is acceptable.
+
+2. Dark extension, one step longer, ON by default.
+   - LowLightExtensionEnabled default false -> true.
+   - Trigger: normal (base) MedianEffectiveY < 10 (new LowLightThresholdY = 10).
+   - Extended exposure = base + 1, but never above -2 (LowLightMaxExposureLog2 = -2, LowLightExposureBoostSteps = 1).
+   - Normalize with a separate constant DarkExtensionStepRatio = 2.4 (NOT 1.9) for this path only.
+   - Monotonic guarantee: final EffectiveY from the extended path = min(extendedY / 2.4, LowLightThresholdY).
+     Apply the same scale to periphery/center/raw/noise fields as today. Keep RawUnnormalizedY and BaseEffectiveY logging.
+   - If the extended capture fails or collects 0 frames, keep the base result (BracketSkipped = true), as today.
+
+3. Light source in view rejection (dark scene only).
+   - Condition: base result center Y < 10 AND 0.3% <= clipped fraction <= 2% (a small bright spot, not a bright room).
+   - In that case compute the periphery value robustly: exclude grid cells that contain clipped pixels plus their
+     8 neighbours, and use the MEDIAN of the remaining periphery cells instead of the trimmed mean.
+     If fewer than 25% of periphery cells remain, use the median of all periphery cells.
+   - Log a flag in the measurement log line (e.g. "isik-kaynagi=1") so it is visible in last_runs.log / --dry-run.
+   - Add a --selftest-bounds case with a synthetic dark frame (periphery ~2, face ~5, one small clipped blob with a
+     brighter halo) and assert the robust EffectiveY stays < 5, while a uniformly lit frame (~70) is unchanged.
+
+4. Face-reflection weight threshold: ComputeEffectiveY uses peripheryY < 28 for the -5 scale. Change to < 60
+   (same physical light level at -3).
+
+5. New default sensor curve for the -3 scale (keep labels via I18n.T, EN+TR):
+   (0, MinBrightness "Karanlik / Dark"), (20, 40 "Masa lambasi / Desk lamp"), (70, 70 "Oda isigi / Room light"),
+   (180, MaxBrightness "Aydinlik / Bright"). Update both CreateDefaultSensorCurve and the reset/Validate path that
+   rebuilds it (around line 301). Lux curve: leave unchanged.
+
+6. One-time migration of existing configs (scale changed, old curve points are on the wrong scale).
+   - Add int MeasurementScaleVersion (current = 2). A config.json without the field or with < 2 is old.
+   - On load of an old config: copy config.json -> config.olcek1-yedek.json (do not overwrite an existing backup),
+     set FixedExposureLog2Sec = -3, LowLightExtensionEnabled = true, reset SensorCurve to the new default
+     (keep the user's MinBrightness/MaxBrightness, theme, language, sensitivity and every other setting),
+     set MeasurementScaleVersion = 2, save.
+   - New configs are created with version 2 directly.
+   - Clear any PendingLearn* in state.json during migration (old-scale measurement).
+
+Do not change default MinBrightness (keep 10). Do not touch the installer.
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK (with the new case). Do not commit.
+In docs/bitti/p14.md also list the exact constants you used and how the migration detects an old config.

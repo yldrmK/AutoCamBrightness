@@ -1,0 +1,29 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p13: make an installable Windows app (Setup.exe).
+Inno Setup 6 is installed: %LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
+
+1. App icon: create assets\app.ico (multi-size 16,20,24,32,40,48,64,128,256) that matches the app's sun glyph / blue
+   accent (rounded blue square with a white sun, like the sidebar logo). Generate it with a small script (e.g. PowerShell +
+   System.Drawing) committed as tools\make-icon.ps1, so it can be regenerated. Set <ApplicationIcon> in the csproj and use
+   the same icon for the main form (Icon property) so the taskbar/title bar show it.
+2. Version info in csproj: Version 2.0.0, Product "AutoCamBrightness", Company/Authors "AutoCamBrightness", Description.
+3. Publish: self-contained, win-x64, single file, compressed (EnableCompressionInSingleFile), IncludeNativeLibrariesForSelfExtract,
+   no trimming (WinForms). Add a publish profile or properties used only by the setup build. Normal `dotnet build` must still work.
+4. installer\AutoCamBrightness.iss:
+   - Per-user install, NO admin: PrivilegesRequired=lowest, DefaultDirName={localappdata}\Programs\AutoCamBrightness
+   - Languages: Turkish (default) and English (Inno's Turkish.isl + Default.isl)
+   - Start Menu shortcut "AutoCamBrightness" (opens the GUI), optional desktop shortcut task (unchecked by default),
+     keep the existing "instant" shortcut idea: Start Menu shortcut "Parlakligi Simdi Ayarla" running the exe with --now.
+   - After install: run the exe with --install-task (hidden, wait) so the logon/wake task points to the INSTALLED exe; then
+     offer "Launch AutoCamBrightness" (postinstall, checked).
+   - Uninstall: run exe --uninstall-task first (hidden, wait); also remove the periodic task if that is a separate flag
+     (check Program.cs / TaskSchedulerHelper). Keep user data in %LOCALAPPDATA%\AutoCamBrightness (do not delete).
+   - Close a running AutoCamBrightness before install/uninstall (CloseApplications / AppMutex using the existing
+     single-instance mutex name if it is a global named mutex; check CameraLock/Program for the exact name).
+   - SetupIconFile=assets\app.ico, UninstallDisplayIcon to the installed exe, OutputDir=dist-setup,
+     OutputBaseFilename=AutoCamBrightness-Setup-2.0.0, Compression=lzma2/ultra, SolidCompression, WizardStyle=modern.
+5. build-setup.ps1 at repo root: dotnet publish (step 3) to publish\ then run ISCC on the .iss; print the Setup.exe path.
+   Add publish\ and dist-setup\ to .gitignore.
+6. Check --install-task / --uninstall-task use Environment.ProcessPath (the installed exe), not a hard-coded dist path.
+
+Run build-setup.ps1 and confirm Setup.exe is produced (report its path and size). Also confirm dotnet build -c Release
+0 errors 0 warnings. Do NOT run the produced Setup.exe (I will test install myself). Do not commit.

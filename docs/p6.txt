@@ -1,0 +1,11 @@
+TASK p6 — bug: "brightness stays at 10% even after setting Min to 0% in the app".
+Root cause: Min/MaxBrightness only clamp the result; the calibration curves' darkest point is still 10% (SensorCurve[0] = (0, 10), LuxBrightnessCurve[0] = (0, 10)), so a dark room always gives 10%.
+
+Fix:
+1. AppConfig: add method `ApplyBrightnessBounds(int min, int max)`: set MinBrightness/MaxBrightness; for BOTH SensorCurve and LuxBrightnessCurve (sorted): first point Brightness = min, last point Brightness = max, every point in between clamped to [min, max]. Do NOT call it from Validate (load must not rewrite user curves).
+2. BrightnessPage RangeSlider.RangeCommitted: call _config.ApplyBrightnessBounds(min, max), save, raise CalibrationOrBoundsChanged so the Calibration page chart/list refresh. Also wherever else Min/Max are edited (Advanced/Calibration pages if any) use the same method.
+3. "Bu parlaklığı beğendim" keeps its current behaviour (an explicit liked point below Min lowers Min) — but then also keep the curve's first point consistent (call ApplyBrightnessBounds with the new min/max after adding the point, without moving the liked point itself).
+4. AtomicFile / config + state writes: use new UTF8Encoding(false) (no BOM).
+5. Add a tiny console self-check: `AutoCamBrightness.exe --selftest-bounds` (hidden, not in help) that builds a default AppConfig, applies bounds (0,100), asserts EvaluateDirectSensorY(0)==0 and EvaluateDirectSensorY(255)==100, prints OK/FAIL, returns 0/1. Run it.
+
+dotnet build -c Release 0 errors/0 warnings.

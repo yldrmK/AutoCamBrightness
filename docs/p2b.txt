@@ -1,0 +1,7 @@
+Review fixes for p2:
+
+1. WebcamLightSensor race: RestoreCameraControls is one-shot (controlsRestored). If the watchdog fires during setup (e.g. while ConfigureOptimalVideoFormat or before the manual ControlSet calls), the main thread can still set manual exposure/gain/WB/backlight afterwards and the finally will NOT restore them -> camera stuck in manual. Fix: drop the one-shot flag; under ctrlStateLock, restore each control whose changedX is true and then set changedX=false (per-control). Main thread: set changedX=true inside the lock right after a successful manual ControlSet, and before each manual ControlSet skip it if Volatile.Read(sourceShutdown)!=0. Finally (after waiting for the watchdog) calls RestoreCameraControls again so anything set late is restored.
+
+2. CameraUsageDetector: Windows can leave stale entries with LastUsedTimeStop==0 after a crash, which would block periodic runs forever. Treat an entry as in use only if LastUsedTimeStart (FILETIME UTC) is within the last 12 hours.
+
+Then dotnet build -c Release (0 errors, 0 warnings), rewrite docs/bitti/p2.md (short, Turkish) and stop.

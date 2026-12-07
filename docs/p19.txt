@@ -1,0 +1,44 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p19: run in the notification area (tray) + new lux defaults.
+NOTE: the RULES line "Keep no background process design" is relaxed by the user ONLY for this tray behaviour (GUI may stay running in the tray); measuring stays in scheduled tasks.
+Another Antigravity task (p18) is editing Ui/Pages/CalibrationPage.cs and Ui/Controls/CurveChart.cs and RoundedCard.cs right now:
+do NOT touch those three files.
+
+User decision (changes p17): while the GUI app is running, its tray icon must stay visible next to the clock; it
+disappears only when the user really exits.
+
+1. Tray behaviour (GuiForm.cs):
+   - Clicking the window X (or Alt+F4 / taskbar close) HIDES the window to the tray instead of exiting
+     (e.CloseReason == UserClosing -> e.Cancel = true; Hide()). The process keeps running, tray icon stays.
+   - The first time this happens per run, show a tray balloon (I18n.T): "AutoCamBrightness saatin yanında çalışmaya devam
+     ediyor. Tamamen kapatmak için simgeye sağ tıklayıp Çıkış'ı seçin." / English equivalent.
+   - Tray left click / double click / "Aç": Show() + restore + activate (works after Hide()).
+   - Tray "Çıkış" / "Exit": really exit (set a _exitRequested flag, then Close(); FormClosing must allow it),
+     hide + dispose the NotifyIcon so no ghost icon remains, Application exits.
+   - Windows shutdown/logoff (CloseReason WindowsShutDown / TaskManagerClosing / ApplicationExitCall) must exit normally.
+   - Keep the existing tray menu: Şimdi Ayarla / Aç / separator / Çıkış.
+   - While hidden in the tray, do not run timers or camera work on its own (no new background measuring loop);
+     scheduled tasks keep doing periodic/startup measuring exactly as today. Keep idle CPU ~0.
+
+2. Single GUI instance (Program.cs): when the GUI is launched while another GUI instance is already running
+   (e.g. from Start menu while it sits in the tray), do NOT open a second window: signal the running instance to
+   show + activate its window, then exit. Use a named Mutex "Local\\AutoCamBrightness_Gui" plus a simple signal
+   (named EventWaitHandle or a registered window message). Do not interfere with the existing measurement mutex
+   "Local\\AutoCamBrightness_SingleInstance" used by CLI runs (--now, --auto, --periodic, --dry-run still run as separate
+   short processes even when the GUI is open).
+
+3. Texts that say there is no background process must stay true:
+   - Ui/Controls/SidebarNav.cs footer "Arka plan süreci yok" / "Tetikleme bazlı · 0 MB" -> describe the new reality, e.g.
+     line 1 "Kapatınca saatin yanında kalır" / "Stays in the tray when closed", line 2 "Ölçüm: zamanlanmış görev" /
+     "Measuring: scheduled tasks". Keep it short.
+   - Ui/Pages/AboutPage.cs _rowNoBg value: "Yalnız pencere açıkken veya tepside" / "Only while open or in the tray".
+   - GuiForm.cs first-run prompt text "(No background process stays running ...)" -> "(Ölçüm Windows zamanlanmış görevleriyle
+     yapılır; uygulamayı açık tutmanız gerekmez ...)" / English equivalent.
+
+4. Lux defaults (AppConfig.cs), calibrated today with a phone lux meter on the -3 scale (23/224/310 lux):
+   LuxCalibrationScaleK default 15.427 -> 5.136, LuxCalibrationGamma default 0.2936 -> 0.7727.
+   In the existing one-time scale migration (TryMigrateFromOldScale, version < 2) also set these two values.
+   Additionally: a config with MeasurementScaleVersion 2 whose K == 15.427 and gamma == 0.2936 (old defaults, never
+   calibrated) -> set the new values once (bump MeasurementScaleVersion to 3 and make 3 the current version; the version
+   2->3 step only touches the two lux values, nothing else). Update the selftest migration case accordingly.
+
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK. Do not commit.

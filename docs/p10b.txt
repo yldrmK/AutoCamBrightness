@@ -1,0 +1,23 @@
+Project: D:\Projeler\AutoCamBrightness. Task p10b: follow-up to p10 (WebcamLightSensor exposure brackets). Keep median + settle logic from p10.
+
+Live test results after p10 (same scene, forcing base exposure via FixedExposureLog2Sec):
+- Scene median Y by exposure: -7: 13.4, -6: 40.4, -5: 85, -4: 137, -2: 220 (65% clipped).
+  Per-step ratio is NOT constant: 3.0 near black, 2.1 mid, 1.6 high. A constant ExposureStepRatio cannot stitch exposures.
+- Low-light extension (base EffectiveY < 12 -> +2 steps, divide by 1.9^2) is NON-MONOTONIC: a scene with base Y 12.1
+  reports 12.1, a slightly darker scene with base 11.9 is re-measured at +2 steps and reports ~20. Darker reads brighter.
+- Highlight trigger "EffectiveY > 140" creates a jump (140 -> ~165) for the same reason.
+- When the time budget ran out (base exposure -2), the bracket was silently skipped: result showed Adim=0 with 65% clipped.
+
+Changes:
+1. Log BOTH the base-burst median EffectiveY and the chosen-burst median EffectiveY (plus steps) in LightMeasurement
+   (new field BaseEffectiveY), in the --dry-run console output and in every last_runs.log line.
+2. GUI log line (Ui/Pages/BrightnessPage.cs and any other place that writes last_runs.log, e.g. "gui-button"): use the same
+   formatter as Program.cs (FormatMeasurementLogFields) so all lines carry the new fields.
+3. Add a config flag LowLightExtensionEnabled (default false for now). When false, the low-light +2 extension is
+   NOT applied to the result (EffectiveY = base burst). When true, keep the current behaviour. (We will decide after
+   measuring real dark scenes whether to remove it.) Even when the flag is false, still RUN nothing extra - no extra burst.
+4. Highlight bracket: trigger ONLY on clipped fraction (> 2% of grid pixels >= 250), not on EffectiveY > 140.
+5. If a bracket was wanted but skipped (time budget, ControlSet failure, zero frames), mark it in the result
+   (field BracketSkipped=true) and show it in log/console as "bracket skipped".
+
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK. Run --dry-run 3 times, include output in report.

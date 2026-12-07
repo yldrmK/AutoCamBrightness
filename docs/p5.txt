@@ -1,0 +1,19 @@
+TASK p5 — rebuild the GUI (WinForms, .NET 10) to match the approved mockup docs/tasarim/arayuz-ornek.html (open and study it first; match layout, spacing, colors, both light and dark mode). Another agent edits BrightnessController.cs, AppConfig.cs, Program.cs in parallel: do NOT edit those files (you may read/call them). If you need a new config field, do not add it — list it in your report.
+
+Structure (one job per file, no hard-coded colors outside the theme file):
+- Ui/Theme.cs: light + dark palettes (values from the mockup), font helpers (Segoe UI Variable -> Segoe UI fallback), radius constants. Default theme follows Windows app mode (HKCU ...\Themes\Personalize AppsUseLightTheme); a header button toggles it. Dark title bar via DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE=20) and rounded corners (DWMWA_WINDOW_CORNER_PREFERENCE=33), ignore failures.
+- Ui/Controls/: custom double-buffered, anti-aliased controls: RoundedCard, SidebarNav (Parlaklık, Kalibrasyon, Zamanlama, Gelişmiş, Hakkında with round colored icons), BrightnessPill (vertical capsule, drag + mouse wheel, fill animates with ease-out cubic over ~1200 ms via a UI timer), IosToggle (animated knob), RangeSlider (dual handle min–max), PrimaryButton/SecondaryButton (rounded, hover/pressed states), CurveChart (smooth curve, points, marker for last measurement). Fix contrast: in light mode the pill's filled part must be clearly distinct from the empty part.
+- Ui/Pages/: one UserControl per page: BrightnessPage, CalibrationPage, SchedulePage, AdvancedPage, AboutPage.
+- GuiForm.cs becomes a thin shell (header + sidebar + page host, ~960x620, min size). Delete the old WinForms tab layout code.
+
+Behaviour (keep ALL existing features, just reorganised):
+- Brightness page: pill shows current brightness (read on open). Dragging the pill sets real screen brightness WITHOUT freezing the UI: apply on a background worker, throttled (~every 50 ms, latest value wins), never call BrightnessController on the UI thread. "Şimdi Ayarla": measure (Task.Run, existing ExecuteMeasurementWithReading logic), button shows "Ölçülüyor…", then the pill animates to the target while the real brightness ramps. Ambient light card shows ~lux, a word (Karanlık / Loş oda / Normal / Aydınlık) and last measurement time. Toggles: startup/wake task, periodic every N min (same TaskSchedulerHelper calls as before, run them off the UI thread). Min–max RangeSlider saves MinBrightness/MaxBrightness.
+- "Bu parlaklığı beğendim": measure on a background thread, then add/update a calibration point with the current screen brightness (reuse AddOrUpdateCalibrationPoint logic for both modes), save config, show a short confirmation.
+- Calibration page: CurveChart + list of points with delete (×), reset to defaults, mode selector (Sensör Y / Lux).
+- Schedule page: startup/wake toggle, periodic toggle + interval, pause on battery, idle skip minutes, respect manual override + pause minutes, hotkey shortcut button (Ctrl+Alt+B), task status text.
+- Advanced page: camera selector, fixed exposure + step, lock backlight/WB, wait stable + threshold, warmup/sample frames, periphery weight, min change threshold, smooth transition, wake delay, cooldown, lux K/gamma, logging, open log / open config buttons, language selector (Otomatik/English/Türkçe). Grouped iOS-style rows, collapsible group "Sensör ayarları".
+- About page: name, version, short description, "arka plan süreci yok" note.
+- First-run prompt and auto-heal of the task path must still work. All texts EN+TR via I18n.T, switching language re-renders texts live.
+- No UI-thread blocking calls (camera, schtasks, IOCTL).
+
+dotnet build -c Release: 0 errors, 0 warnings (if errors come only from files the other agent is editing, say so). Then run the exe briefly with no args to make sure the window opens without exceptions, and close it. Tick 3.3 and 5.1-5.4 in YAPILACAKLAR.md (3.3 = slider no freeze).

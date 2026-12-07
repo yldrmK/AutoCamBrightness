@@ -1,0 +1,20 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p18: visual bugs on the Calibration page (Ui/Pages/CalibrationPage.cs), seen in LIGHT theme at 1218x872 / 125% DPI.
+
+1. "KAYITLI NOKTALAR" points card (_pointsCard, RoundedCard with DrawRowSeparators, rows added around line 551):
+   - The row separator lines are dark/heavy gray, much darker than the separators on the Brightness page toggles card.
+     Use the same subtle Theme.Current.Separator color/thickness as the other cards (1 px).
+   - A dark straight line runs along the TOP edge of the card across the full width, over the rounded top corners
+     (top corners look square). The top of the card must be rounded and clean, like the bottom.
+   - A dark vertical line sticks out on the LEFT edge, outside the rounded card, visible at the top-left and below the
+     bottom-left corner. Remove it.
+   - Rows must be clipped inside the rounded card (first row's top corners and last row's bottom corners rounded);
+     separators only BETWEEN rows, inset from the left like other cards (SeparatorLeftInset), never on the outer edge.
+   Find the real cause (row control borders, card bounds height rowY + 1, separator drawing, or child painting) and fix
+   it in a way that also fits RoundedCard users on other pages (do not break Brightness/Schedule/Advanced cards).
+
+2. Calibration chart (Ui/Controls/CurveChart.cs): after the last point (e.g. X=180) the line and the blue fill stop and
+   the area up to 255 is blank white. The brightness calculation clamps to the last point's value beyond it, so draw
+   the line and fill flat from the last point to the right edge (X=255). Same at the left edge if the first point X>0.
+
+Check light AND dark theme, normal and maximized. Build: dotnet build -c Release 0 errors 0 warnings.
+--selftest-bounds OK. Do not commit.

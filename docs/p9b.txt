@@ -1,0 +1,17 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Package 9 follow-up fixes. Keep changes minimal.
+
+1. CRASH (most important): Ui/Controls/CurveChart.cs ShowPointContextMenu does `menu.Closed += (_, _) => menu.Dispose();`.
+   ToolStripManager.ModalMenuFilter.CloseActiveDropDown still calls SetVisibleCore on the menu after Closed fires,
+   so the app dies with ObjectDisposedException ('ContextMenuStrip') when the user clicks elsewhere to close the menu.
+   Fix: create ONE ContextMenuStrip per CurveChart (lazily), reuse it (update item Enabled/colors/index per show),
+   and dispose it only in CurveChart.Dispose(bool). Do not dispose in Closed. Also check CalibrationPage.cs for any
+   similar dispose-while-closing pattern (tooltips, menus) and fix the same way.
+
+2. In the points list on the Calibration page, the delete (x) button on anchor rows (first point X=0 and last point)
+   looks enabled. Make it visibly disabled (tertiary color, no hover, no click, not focusable) for anchors.
+
+3. Chart/evaluation mismatch: CurveChart draws a smooth monotone cubic curve, but the app computes brightness with
+   linear interpolation between points (AppConfig EvaluateDirectSensorY / EvaluateLux). Make the chart draw straight
+   line segments between points so what you see is what you get. Do not change the evaluation math.
+
+Build must pass with 0 errors, 0 warnings: dotnet build -c Release. Also run the exe with --selftest-bounds and confirm OK.

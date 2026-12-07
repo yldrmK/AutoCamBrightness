@@ -1,0 +1,20 @@
+TASK ui1 — DESIGN MOCKUP ONLY (no C# changes). Another agent is editing the .cs files right now: do NOT touch any .cs/.csproj file.
+
+Create docs/tasarim/arayuz-ornek.html: a single self-contained HTML file (inline CSS/JS, no external fonts/CDNs/images) showing the proposed new main window of AutoCamBrightness, iPadOS-style. All UI text Turkish.
+
+Look & feel: iPadOS Settings / Control Center. Soft light-grey background, white rounded cards (radius ~18px), subtle shadows, frosted-glass header, SF-like system font stack (Segoe UI Variable fallback), generous spacing, blue accent (#0A84FF), green iOS toggles. Include a light/dark switch (dark = iPad dark mode).
+
+Window frame ~960x620 centered (looks like a desktop app window). Layout:
+- Left sidebar (iPad split view): "Parlaklık" (selected), "Kalibrasyon", "Zamanlama", "Gelişmiş", "Hakkında" with small round colored icons.
+- Main pane "Parlaklık":
+  1. Big Control-Center style VERTICAL brightness pill (tall rounded capsule, fill rises from bottom, sun icon) — draggable with mouse; value % shown; fill animates smoothly (ease-out ~1.2 s) when "Şimdi Ayarla" sets a new target.
+  2. Card "Ortam Işığı": sun/moon icon, "~120 lux · Loş oda", small live bar; last measured time.
+  3. Big primary button "Şimdi Ayarla" (simulate: shows "Ölçülüyor…" 1 s, then animates pill to a random target 30–90).
+  4. Row of toggles: "Otomatik ayarla (açılış ve uyanış)", "Her 5 dakikada bir yeniden ölç".
+  5. Secondary button "Bu parlaklığı beğendim" with one-line hint "Şu anki ışık için bu parlaklık hatırlanır."
+  6. Min–max parlaklık: one dual-handle range slider (%10 – %100).
+- "Kalibrasyon" pane: simple smooth curve chart (SVG) of light → brightness with points, list of saved points with delete (×).
+- Other panes: placeholder cards with 2–3 grouped iOS-style rows (label left, value/toggle right). "Gelişmiş" lists technical settings (pozlama, kare sayısı, gamma) collapsed.
+
+Must be realistically buildable later in WinForms with custom-painted controls (no blur-dependent layout; blur only decorative). Keep it clean, not cluttered.
+LAST STEP: write docs/bitti/ui1.md (Turkish, short).

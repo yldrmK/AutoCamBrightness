@@ -1,0 +1,17 @@
+TASK p2 — robustness in AutoCamBrightness. .NET 10 SDK is now installed: run `dotnet build -c Release` (must be 0 errors, 0 warnings). Do exactly these:
+
+1. Camera hang watchdog (WebcamLightSensor.TryMeasureOnce):
+   - Add a Stopwatch deadline to the frame read loop (e.g. 6 s): stop reading when exceeded; if collected==0 return an error.
+   - ReadSample is synchronous and may block forever. Add a watchdog (System.Threading.Timer, ~10 s) started after the source is opened. On fire: restore exposure/gain/backlight/white balance to their original values/flags and call IMFMediaSource::Shutdown to unblock ReadSample. Make the restore idempotent (Interlocked flag) so the watchdog and the finally block never both restore, and never release COM pointers from the watchdog. Dispose the timer before releasing pointers in finally.
+
+2. Skip periodic runs while another app uses the camera (protect video calls):
+   - New file CameraUsageDetector.cs: bool IsCameraInUseByOtherApp(). Scan HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam (packaged app subkeys) and its NonPackaged subkeys: in use when LastUsedTimeStart > 0 and LastUsedTimeStop == 0 (QWORD). Ignore our own exe's NonPackaged entry (key name = exe path with '\' replaced by '#'). Any exception -> false.
+   - Program.PassesPeriodicGuards: if in use, Log "[SKIP] Periodic: camera in use by another app" and return false. Only periodic mode; --now / --auto / GUI still measure.
+
+3. One camera user at a time: new file CameraLock.cs with a named mutex "Local\AutoCamBrightness_Camera" (TryAcquire(timeoutMs) returning IDisposable or null; handle AbandonedMutexException as acquired). Wrap WebcamLightSensor.TryMeasure with it (wait up to 8 s). If not acquired return false with error EN/TR "Camera is busy with another AutoCamBrightness measurement." Keep the existing single-instance mutex in Program as is.
+
+4. Atomic writes: new file AtomicFile.cs with WriteAllText(path, text, Encoding): write to path + ".tmp", then File.Move(tmp, path, overwrite: true); delete tmp on failure. Use it in AppConfig.Save and RunState.Save.
+
+5. BrightnessController.TrySetBrightness smooth mode: remember the last successfully applied step value; on a retry attempt start the ramp from that value instead of the original currentBrightness (no jump back).
+
+Update YAPILACAKLAR.md: tick 2.1-2.5.

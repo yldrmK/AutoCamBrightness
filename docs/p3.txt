@@ -1,0 +1,10 @@
+TASK p3 — phone-like smooth brightness transition + hysteresis. Another agent is rewriting the GUI in parallel: you may edit ONLY BrightnessController.cs, AppConfig.cs, Program.cs, config.example.json, README.md, YAPILACAKLAR.md. Do NOT touch GuiForm.cs or any new UI files.
+
+1. AppConfig: add `public int TransitionMs { get; set; } = 1200;` (Validate clamp 0..5000; 0 = instant) and `public int PeriodicMinChangePercent { get; set; } = 5;` (clamp 1..30). Keep SmoothTransition bool as the on/off switch. Add both to config.example.json and README option docs (EN+TR).
+
+2. BrightnessController.TrySetBrightness: replace the fixed 3-10 step / 35 ms ramp with a time-based ease-out (cubic: 1-(1-t)^3) over TransitionMs. Add an optional parameter `int transitionMs = 1200` (keep existing callers compiling). Apply every integer 1% value the eased curve passes (skip duplicates), timing with a Stopwatch so total duration ~= transitionMs regardless of IOCTL speed; at least ~10 ms between writes; always end exactly on target. Keep the p2 behaviour: on retry continue from the last successfully applied value. Instant set when smooth==false, transitionMs==0, current unknown, or |diff| < 2.
+   Program.cs: pass config.TransitionMs.
+
+3. Hysteresis in Program.cs: in --periodic mode only, do not change brightness unless |target - current| >= max(MinChangeThreshold, PeriodicMinChangePercent); log it as OK-NOCHANGE like the existing threshold branch. --auto / --now / manual keep using MinChangeThreshold only.
+
+dotnet build -c Release must give 0 errors, 0 warnings (if the build fails only because of GuiForm/UI files being edited by the other agent, say so in the report). Tick 3.1 and 3.2 in YAPILACAKLAR.md.

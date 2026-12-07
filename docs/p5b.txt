@@ -1,0 +1,12 @@
+Review fixes for p5 (I ran the app at 125% DPI and took screenshots). The other agent has finished, so you may now edit any file. Fix:
+
+1. Window too small: content is clipped at the bottom (Min–Maks card touches the edge). Set ClientSize to 960x620 (not the outer size) and MinimumSize accordingly; every page must scroll and keep >=16 px bottom padding. Verify at 125% and 150% DPI (AutoScaleMode/DPI handling consistent; prefer PerMonitorV2 in Program if layouts are DPI-correct).
+2. Grouped rows are drawn as square dark rectangles (Brightness page toggles group, Advanced groups, Sensör ayarları row). They must be rounded white/dark cards (radius 18, same as RoundedCard) like the mockup, with inset separators.
+3. Ambient light big label ("Ölçüm bekleniyor", "~120 lux · Loş oda") has its descenders clipped: fix the label height/line metrics. Check all big labels for clipping.
+4. Default Windows scrollbar is white in dark mode: apply SetWindowTheme(handle, "DarkMode_Explorer", null) to scrollable containers in dark mode (and "Explorer" in light), or draw a thin themed scrollbar.
+5. Transition: add a "Geçiş süresi / Transition duration" NumericStepper (0–3000 ms, step 100) under the smooth-transition toggle on Advanced, bound to AppConfig.TransitionMs. BrightnessPage must pass cfg.TransitionMs to TrySetBrightness and animate the pill with the same duration (0 or SmoothTransition=false -> instant).
+6. Persist theme: add AppConfig.ThemePreference string ("auto" | "light" | "dark", default "auto", validated) and save it when the header theme button is used; on start apply it.
+7. While "Şimdi Ayarla" ramps the real brightness, keep the pill non-interactive until the ramp task completes (avoid two writers).
+8. Before the current brightness is read, show "--" (pill and header badge), never "%0".
+
+dotnet build -c Release (0 errors, 0 warnings), run the exe briefly to confirm it opens, rewrite docs/bitti/p5.md (short, Turkish), stop.

@@ -1,0 +1,11 @@
+p11 follow-up. Live test FAILED: with the Windows Camera app open and streaming (our TryMeasure gets 0xC00D3704 at the same moment), --camera-in-use prints "MonitorResult: NotInUse (reports=0, streaming=0)". So a callback arrives but GetCount returns 0 (or the first report is empty), and we stop after the first report.
+
+Fix and verify LIVE yourself:
+1. Do not stop at the first callback. Collect ALL callbacks during the whole window (e.g. 1200 ms) and merge them; treat the device as in use if ANY report in the window shows a streaming process other than us. Print in --camera-in-use: number of callbacks, count per callback, each device name/symbolic link, each process id + exe name + streaming state.
+2. Double-check vtable order and signatures against mfidl.h (IMFSensorActivitiesReport, IMFSensorActivityReport, IMFSensorProcessActivity; GetStreamingState takes BOOL* (4-byte)). Check that GetFriendlyName/GetSymbolicLink buffer handling does not fail and abort the loop.
+3. Live test procedure (you may run these commands):
+   - powershell: Start-Process "microsoft.windows.camera:" ; Start-Sleep 8 ; then run AutoCamBrightness.exe --camera-in-use
+     -> must print CameraInUse: True and list WindowsCamera.exe as streaming.
+   - Get-Process WindowsCamera | Stop-Process -Force ; Start-Sleep 3 ; run --camera-in-use again -> must print False.
+   Include both outputs in the report. If the monitor truly cannot report the Camera app, say so clearly with evidence.
+Build 0 errors 0 warnings. Do not commit.

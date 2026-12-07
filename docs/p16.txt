@@ -1,0 +1,12 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p16: remove the periodic row from the main page.
+
+User decision: the main page (Ui/Pages/BrightnessPage.cs) must NOT show the periodic re-measure row at all
+("Belirli aralikla yeniden olc" with the interval select and toggle, added in p15).
+- Remove _rowPeriodic, _tglPeriodic, _cmbPeriodicInterval, PeriodicRowAccessory, SyncPeriodicIntervalSelect,
+  PeriodicIntervalPresets and the BrightnessPage PeriodicToggleRequested / PeriodicSettingsChanged events and their
+  wiring in GuiForm.cs. The toggles card keeps only "Otomatik ayarla (acilis ve uyanis)"; card height and layout must
+  adjust (no empty gap) at normal 1218x872 (125% DPI) and maximized sizes.
+- SyncToggles keeps working for the auto-wake toggle (change its signature if needed, update callers).
+- Periodic settings stay fully available on the Schedule page (Zamanlama) - do not change SchedulePage behaviour.
+- Keep the p15 IosSettingRow SizeChanged improvement and the AdvancedPage -2 limit.
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK. Do not commit.

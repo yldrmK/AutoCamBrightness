@@ -1,0 +1,14 @@
+p13 follow-up (installer). Live test result: silent uninstall while the GUI was open -> tasks and shortcuts removed,
+but the running AutoCamBrightness.exe was NOT closed, so {app}\AutoCamBrightness.exe stayed on disk (locked).
+Reason: the GUI does not hold Local\AutoCamBrightness_SingleInstance, and Restart Manager did not close it.
+
+Fix in installer\AutoCamBrightness.iss [Code]:
+- Add a procedure that closes running AutoCamBrightness.exe gracefully first: run "taskkill /IM AutoCamBrightness.exe"
+  (no /F, hidden, sends WM_CLOSE so the form closes normally and any camera measurement finishes/restores), then poll up to
+  ~6 s until no AutoCamBrightness.exe process is left; only then, as last resort, "taskkill /F /IM AutoCamBrightness.exe".
+  Use Exec with SW_HIDE and the system taskkill path ({sys}\taskkill.exe). For the process check you can use
+  "tasklist /FI ""IMAGENAME eq AutoCamBrightness.exe""" output or WMI; keep it simple and robust.
+- Call it in PrepareToInstall (install/upgrade) and in InitializeUninstall (before files are removed), so it works in
+  silent mode too.
+- Make sure the GUI handles WM_CLOSE from taskkill: closing the main form must exit the process (no hide-to-tray).
+- Keep everything else. Rebuild with build-setup.ps1 and report Setup.exe path/size. Do not run Setup.exe. Do not commit.

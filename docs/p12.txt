@@ -1,0 +1,26 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p12: three fixes found in live UI testing. Keep changes focused.
+
+1. Stale pending-learn measurement.
+   Program.PassesPeriodicGuards sets PendingLearn* from state.LastMeasuredEffectiveY/Lux, which can be hours old
+   (seen live: 1.5 h old Y=126 paired with a manual 43%). Fix:
+   - Store LastMeasuredUnixMs in RunState whenever LastMeasuredEffectiveY/Lux are written (all paths: CLI and GUI).
+   - Only create a pending learn if the last measurement is at most 15 minutes old.
+   - In BrightnessPage "Hatirla" (AcceptPendingLearn): if the pending measurement is older than 15 minutes, take a FRESH
+     measurement first (same path as "Bu parlakligi begendim", including the camera-in-use guard) and use it with the
+     pending brightness. If the measurement fails, show the existing transient error and keep the banner.
+
+2. Curve zig-zag when learning a point.
+   AddOrUpdateCalibrationPoint (BrightnessPage, used by "Begendim" and "Hatirla") only merges points within 1.2 Y.
+   After adding/updating the learned point P(x, b), enforce monotonic non-decreasing brightness:
+   remove every non-anchor point with X < x and Brightness > b, and every non-anchor point with X > x and Brightness < b.
+   Anchors (first X=0 point and last point) are never removed; if an anchor conflicts, clamp the anchor's brightness
+   instead (first anchor: min(anchor, b); last anchor: max(anchor, b)). Apply the same rule in LuxCurve mode.
+   Example from live test: curve (0,0)(24.8,50)(69.3,100)(88.2,100), learn (40,43) -> (24.8,50) must be removed.
+   Add a case to --selftest-bounds that checks this example.
+
+3. Brightness pill card overflows at window size 1218x872 (125% DPI): the bottom of the pill is below the visible area
+   and the page needs scrolling. Make the pill card height fit the visible page height (pill shrinks, min height
+   reasonable), keeping the right column scrollable as before. Check maximized and normal sizes.
+
+Do not change default MinBrightness (keep 10).
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK (with the new case). Do not commit.

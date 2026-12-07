@@ -1,0 +1,12 @@
+﻿2026-12-06 16:12:05 [cok-karanlik-oda] ekran=%0 poz=-5 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:08 [cok-karanlik-oda] ekran=%0 poz=-5 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:10 [cok-karanlik-oda] ekran=%0 poz=-5 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:14 [cok-karanlik-oda] ekran=%0 poz=-3 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:17 [cok-karanlik-oda] ekran=%0 poz=-3 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:21 [cok-karanlik-oda] ekran=%0 poz=-3 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:50 [cok-karanlik+ekran100+beyaz] ekran=%100 poz=-5 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:54 [cok-karanlik+ekran100+beyaz] ekran=%100 poz=-5 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:12:57 [cok-karanlik+ekran100+beyaz] ekran=%100 poz=-5 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0
+2026-12-06 16:13:02 [cok-karanlik+ekran100+beyaz] ekran=%100 poz=-3 | Efektif=0,4 | Cevre=0,0 | Merkez=2,7 | Kirpilan=%0,0
+2026-12-06 16:13:07 [cok-karanlik+ekran100+beyaz] ekran=%100 poz=-3 | Efektif=0,4 | Cevre=0,0 | Merkez=2,8 | Kirpilan=%0,0
+2026-12-06 16:13:12 [cok-karanlik+ekran100+beyaz] ekran=%100 poz=-3 | Efektif=0,0 | Cevre=0,0 | Merkez=0,0 | Kirpilan=%0,0

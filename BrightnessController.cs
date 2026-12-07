@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -101,10 +102,21 @@ public static class BrightnessController
         return false;
     }
 
-    public static unsafe bool TrySetBrightness(int targetBrightness, int? currentBrightness, bool smooth, out string? error)
+    private const int MinTransitionStepIntervalMs = 10;
+
+    public static unsafe bool TrySetBrightness(
+        int targetBrightness,
+        int? currentBrightness,
+        bool smooth,
+        out string? error,
+        int transitionMs = 1200)
     {
         targetBrightness = Math.Clamp(targetBrightness, 0, 100);
+        transitionMs = Math.Max(0, transitionMs);
         error = null;
+        int? effectiveCurrent = currentBrightness.HasValue
+            ? Math.Clamp(currentBrightness.Value, 0, 100)
+            : null;
 
         for (int attempt = 0; attempt < 4; attempt++)
         {
@@ -130,30 +142,9 @@ public static class BrightnessController
                 return false;
             }
 
-            if (smooth && currentBrightness.HasValue && Math.Abs(targetBrightness - currentBrightness.Value) >= 6)
+            if (smooth && transitionMs > 0 && effectiveCurrent.HasValue && Math.Abs(targetBrightness - effectiveCurrent.Value) >= 2)
             {
-                int start = currentBrightness.Value;
-                int diff = targetBrightness - start;
-                int steps = Math.Clamp(Math.Abs(diff) / 5, 3, 10);
-
-                for (int s = 1; s <= steps; s++)
-                {
-                    byte stepVal = s == steps
-                        ? (byte)targetBrightness
-                        : (byte)Math.Clamp((int)Math.Round(start + (diff * (double)s / steps)), 0, 100);
-
-                    if (!SetLcdLevel(hLcd, stepVal, out error))
-                    {
-                        break;
-                    }
-
-                    if (s < steps)
-                    {
-                        Thread.Sleep(35);
-                    }
-                }
-
-                if (error is null)
+                if (RunEaseOutTransition(hLcd, effectiveCurrent.Value, targetBrightness, transitionMs, ref effectiveCurrent, out error))
                 {
                     return true;
                 }
@@ -173,6 +164,92 @@ public static class BrightnessController
         }
 
         return false;
+    }
+
+    private static bool RunEaseOutTransition(
+        SafeFileHandle hLcd,
+        int startBrightness,
+        int targetBrightness,
+        int transitionMs,
+        ref int? effectiveCurrent,
+        out string? error)
+    {
+        error = null;
+        int diff = targetBrightness - startBrightness;
+        int lastApplied = startBrightness;
+        long lastWriteEndMs = -1;
+        var sw = Stopwatch.StartNew();
+
+        while (true)
+        {
+            long elapsed = sw.ElapsedMilliseconds;
+            if (elapsed >= transitionMs)
+            {
+                break;
+            }
+
+            double t = (double)elapsed / transitionMs;
+            double inv = 1.0 - t;
+            double eased = 1.0 - (inv * inv * inv);
+            int stepVal = Math.Clamp((int)Math.Round(startBrightness + diff * eased), 0, 100);
+
+            if (stepVal != lastApplied)
+            {
+                long sinceLastWrite = elapsed - lastWriteEndMs;
+                if (lastWriteEndMs >= 0 && sinceLastWrite < MinTransitionStepIntervalMs)
+                {
+                    long waitMs = Math.Min(MinTransitionStepIntervalMs - sinceLastWrite, transitionMs - elapsed);
+                    if (waitMs > 0)
+                    {
+                        Thread.Sleep((int)waitMs);
+                        continue;
+                    }
+                }
+
+                if (!SetLcdLevel(hLcd, (byte)stepVal, out error))
+                {
+                    return false;
+                }
+
+                lastApplied = stepVal;
+                effectiveCurrent = stepVal;
+                lastWriteEndMs = sw.ElapsedMilliseconds;
+
+                if (lastApplied == targetBrightness)
+                {
+                    return true;
+                }
+            }
+
+            long remaining = transitionMs - sw.ElapsedMilliseconds;
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            Thread.Sleep((int)Math.Min(MinTransitionStepIntervalMs, remaining));
+        }
+
+        if (lastApplied != targetBrightness)
+        {
+            if (lastWriteEndMs >= 0)
+            {
+                long sinceLastWrite = sw.ElapsedMilliseconds - lastWriteEndMs;
+                if (sinceLastWrite < MinTransitionStepIntervalMs)
+                {
+                    Thread.Sleep((int)(MinTransitionStepIntervalMs - sinceLastWrite));
+                }
+            }
+
+            if (!SetLcdLevel(hLcd, (byte)targetBrightness, out error))
+            {
+                return false;
+            }
+
+            effectiveCurrent = targetBrightness;
+        }
+
+        return true;
     }
 
     private static unsafe bool SetLcdLevel(SafeFileHandle hLcd, byte level, out string? error)

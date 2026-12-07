@@ -1,0 +1,38 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p10: make WebcamLightSensor measurements robust. Keep changes focused on WebcamLightSensor.cs (+ Program.cs output/log lines).
+
+Measured facts on this laptop (ASUS ROG Strix G16, "USB2.0 HD UVC WebCam", 320x240, manual exposure base -5), static scene, --dry-run:
+- Same exposure, repeated runs: stable within ~2%, BUT roughly 1 run in 10 is a big outlier
+  (e.g. 75,74,74,41,72 or 85,85,83,60). Whole-run average is low, so the burst likely contains frames
+  captured before the new manual exposure took effect (or a bad first frame).
+- Y ratio per +1 exposure step: about 1.9 in mid range (Y 35..90). Above ~130 the ratio compresses
+  (-5 -> -4: ~1.7, -4 -> -3: ~1.5), i.e. the sensor/tone curve saturates. Near black (-7 -> -6) ratio ~2.5 (black offset).
+
+Changes:
+1. Outlier robustness:
+   - Keep per-frame EffectiveY (and periphery/center) values in CaptureFrameBatch and use the MEDIAN across sample frames
+     instead of the mean.
+   - After setting manual exposure, discard frames until two consecutive frames' mean Y differ by < 4% (cap the number of
+     discarded frames, respect the existing time budget). Apply this to every exposure change (base, low-light, highlight).
+   - If the spread of the sample frames (max-min) is > 15% of the median, capture up to 3 extra frames and take the median of all.
+
+2. Highlight bracket (new): if the base-exposure EffectiveY > 140 OR the fraction of grid pixels >= 250 is > 2%,
+   capture another burst at baseExp-1 (and baseExp-2 if still above those limits), clamped to the driver's expMin.
+   Normalize back to base-exposure scale by multiplying by ExposureStepRatio^steps, with a constant
+   ExposureStepRatio = 1.9 (document the measurement above in a comment).
+   Only bracket conditionally - normal scenes must not take extra time.
+
+3. Low-light extension: replace the 2^steps scale with ExposureStepRatio^steps for consistency.
+
+4. Range: normalized EffectiveY can exceed 255. LightMeasurement.EffectiveY used for the brightness curve must be
+   clamped to 0..255; keep an unclamped value for EstimatedLux. ExtendedExposureSteps may now be negative (highlight).
+   Add ClippedFraction and FrameSpread fields to LightMeasurement (with defaults so other code still compiles).
+
+5. Safety: the watchdog and finally block must still restore the ORIGINAL camera exposure/gain/WB values snapshot
+   taken once at start (no re-snapshot between ControlSet calls). Total measurement must stay inside the existing
+   6 s read deadline.
+
+6. Visibility: the --dry-run console output and each last_runs.log line must show: exposure used, bracket steps (+/-),
+   clipped fraction %, raw (un-normalized) Y vs normalized EffectiveY, frame spread %.
+
+Build must pass: dotnet build -c Release with 0 errors, 0 warnings. Run --selftest-bounds (must be OK) and run
+--dry-run 3 times and include the output lines in your report.

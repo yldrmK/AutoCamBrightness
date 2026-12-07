@@ -1,0 +1,19 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p15: two small UI changes. Keep changes focused.
+
+1. Main page (Ui/Pages/BrightnessPage.cs) periodic row "Her N dakikada bir yeniden ölç" is only an on/off toggle.
+   Let the user pick the interval right there:
+   - Add a compact ThemedSelect (existing control, Ui/Controls/ThemedSelect.cs) in the periodic row, left of the toggle,
+     with options 2, 5, 10, 15, 30, 60 min (labels via I18n.T: "5 min" / "5 dk"). Title becomes
+     "Re-measure periodically" / "Belirli aralıkla yeniden ölç" (no number in the title; the select shows it).
+   - If the current config value is not in the list (e.g. 7 from the Schedule page), show it as an extra option.
+   - On change: set _config.PeriodicIntervalMinutes, save, and re-apply the scheduled task the same way the Schedule page
+     does (raise an event that GuiForm wires to ApplyPeriodicSettingsAsync). Do not block the UI thread.
+   - Keep both pages in sync: changing it on the Schedule page updates the main page select and vice versa
+     (SyncToggles / RefreshFromConfig paths). Select stays enabled even when the toggle is off.
+   - Must fit in the row at normal (1218x872, 125% DPI) and maximized sizes, light and dark theme; no overlap with the
+     subtitle or the toggle.
+
+2. Ui/Pages/AdvancedPage.cs exposure stepper still allows -1 (Maximum = -1, Math.Clamp(..., -11, -1)).
+   Change the upper limit to -2 to match AppConfig.Validate.
+
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK. Do not commit.

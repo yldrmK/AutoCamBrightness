@@ -1,0 +1,10 @@
+TASK p9 — let the user edit the calibration curve directly on the chart (Ui/Controls/CurveChart.cs + Ui/Pages/CalibrationPage.cs; AppConfig helpers if needed).
+
+1. Drag points with the mouse: vertical = brightness (0–100, integer), horizontal = light level (Sensor Y or lux depending on mode). Points may not cross their neighbours (keep X order, min gap 0.5). The first (X=0) and last points are anchors: vertical drag only; dragging them updates MinBrightness / MaxBrightness through AppConfig.ApplyBrightnessBounds so the Brightness page "Karanlıkta / Aydınlıkta" sliders stay in sync (raise the existing change event).
+2. Double-click on empty chart area adds a point at that position. Right-click a point -> small themed context menu "Sil" (disabled for anchors). Also Delete key on a selected point.
+3. Live preview while dragging a point vertically: the real screen shows that brightness via the existing throttled brightness worker (same mechanism as the Brightness page preview; move the worker into a shared helper class if needed, e.g. Ui/BrightnessPreview.cs); on mouse up restore the brightness that was active before the drag. Show an "Önizleme" chip while dragging.
+4. Guidance: dashed vertical line for the last measured light (already exists — keep it, label it "Şu anki ışık"). Hover tooltip over the curve or a point: "~120 lux → %45" (in Sensor Y mode show both Y and the estimated lux). Hover/drag states: point grows, cursor changes (SizeNS for anchors, SizeAll for others, Hand on hover).
+5. Undo: Ctrl+Z undoes the last chart edit (keep a small history, up to 20 steps), plus a small "Geri al" button near the chart. Save config after each completed drag/add/delete (not on every mouse move).
+6. The point list below the chart updates live and stays consistent.
+
+Keep the theme, DPI scaling and both languages. dotnet build -c Release 0/0, run --selftest-bounds, launch the exe briefly. Tick 9.1-9.4 in YAPILACAKLAR.md.

@@ -1,0 +1,15 @@
+TASK p1 — small bug fixes in AutoCamBrightness. Do exactly these, nothing else:
+
+1. WebcamLightSensor.cs: VideoProcAmp_WhiteBalance is 4 (that is Sharpness). Set it to 7 (VideoProcAmpProperty.WhiteBalance).
+
+2. AppConfig.LoadOrCreate: if config.json exists but fails to parse, first copy it to "config.json.bak" (overwrite), then create defaults. Wrap every Save() call made from LoadOrCreate in try/catch so an unwritable folder never crashes startup.
+
+3. Data folder: add AppConfig.DataDirectory = %LOCALAPPDATA%\AutoCamBrightness (Directory.CreateDirectory, fall back to AppDirectory if that fails). ConfigPath, state.json (Program.cs RunState.FilePath), last_runs.log (Program.cs LogPath) and GuiForm.cs:900 log button must use DataDirectory (add AppConfig.LogPath and reuse it). One-time migration in LoadOrCreate: if DataDirectory\config.json is missing and AppDirectory\config.json exists, copy config.json and state.json (if present) over. Keep AppDirectory for the exe path. Update README (EN+TR) where it says config sits next to the exe.
+
+4. Program.cs: after a successful TrySetBrightness, read back with BrightnessController.TryGetBrightness and pass the read-back value to RecordApplied (fallback: target). Same in GuiForm.ExecuteMeasurementWithReading before Program.RecordAppliedBrightness.
+
+5. GuiForm.cs ~line 1514 log line: use fromStr-style "?" when current brightness was not read, not "-1%".
+
+6. AppConfig.Validate: the fallback SensorCurve notes are hard-coded Turkish; use I18n.T like CreateDefaultSensorCurve.
+
+7. TaskSchedulerHelper.RunSchtasks: read stdout and stderr concurrently (ReadToEndAsync both, then wait), and if WaitForExit(15000) returns false, Kill the process and return -1 with a timeout message.

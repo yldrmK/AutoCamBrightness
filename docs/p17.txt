@@ -1,0 +1,20 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms). Task p17: notification-area (tray) icon ONLY while the GUI is open.
+
+User decision: show the app icon next to the clock while the window is open; no background process
+(when the window closes, the icon and the process are gone - same as today).
+
+In GuiForm.cs:
+- Add a NotifyIcon using the existing _appIcon, Text "AutoCamBrightness" (+ current screen brightness, e.g.
+  "AutoCamBrightness — %72", keep under 63 chars), Visible = true after the form is shown.
+- Left click / double click: restore the window if minimized and bring it to front (Activate).
+- Right click ContextMenuStrip (create ONCE and reuse; never dispose it in a Closed handler - see p9b crash fix),
+  themed like the existing menus (Theme.Current colors), items via I18n.T:
+  "Şimdi Ayarla" / "Adjust now" -> same action as the main page "Şimdi Ayarla" button (camera-in-use guard included),
+  "Aç" / "Open" -> restore + activate,
+  separator, "Çıkış" / "Exit" -> Close() the form normally.
+- Closing the window (X) still exits the app as today (do NOT minimize to tray).
+- Hide and dispose the NotifyIcon in FormClosed / Dispose so no ghost icon stays in the tray.
+- Update the tooltip text when the displayed screen brightness changes (cheap; no timers that keep running).
+- Keep "Arka plan süreci yok · 0 MB" text as is (still true).
+
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK. Do not commit.

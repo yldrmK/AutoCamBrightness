@@ -1,0 +1,13 @@
+TASK p7 — make the app easy to use. Another agent edits WebcamLightSensor.cs in parallel: do NOT touch it. You own the UI files, AppConfig.cs, Program.cs.
+
+1. Simple controls on the Brightness page (replace the "Min–Maks Parlaklık" card with a "Parlaklık tercihleri" card, three rows with one-line plain-language hints):
+   - "Karanlıkta" slider (0–100) = MinBrightness, "Aydınlıkta" slider (0–100) = MaxBrightness (keep using AppConfig.ApplyBrightnessBounds; enforce dark <= bright).
+   - "Duyarlılık" slider with 5 steps (Çok az … Çok fazla): new AppConfig.Sensitivity int 1..5 default 3. In EvaluateDirectSensorY/EvaluateLux multiply the input (Y or lux) by factor {0.65, 0.8, 1.0, 1.25, 1.5}[Sensitivity-1] before the curve lookup (higher = gets bright sooner). Hint: "Işık değişince ne kadar tepki versin".
+   - Live preview: while dragging Karanlıkta/Aydınlıkta, the real screen shows that brightness (through the existing throttled worker); on release restore the brightness that was active before the drag. Show a small "Önizleme" chip during drag.
+   - Calibration page stays for advanced users; add a line at its top: "Çoğu kişi için Parlaklık sayfasındaki ayarlar yeterlidir."
+2. Learn from manual changes (no background process): when a --periodic run detects a manual brightness change (Program.PassesPeriodicGuards), also store in RunState: PendingLearnBrightness, PendingLearnEffectiveY, PendingLearnLux, PendingLearnUnixMs (save the last measurement's EffectiveY/lux in RunState after every successful run so it is available). When the GUI opens and a pending learn is < 24 h old, show a banner on the Brightness page: "Parlaklığı elle %X yaptın. Bu ışıkta bunu hatırlayayım mı?" [Hatırla] [Hayır]. Hatırla = add/update the calibration point exactly like "Bu parlaklığı beğendim" (reuse that code, no camera needed); both buttons clear the pending state.
+3. "Varsayılana dön" button at the bottom of the Brightness page (confirm with a small themed dialog) -> restores default curves, Min 10/Max 100, Sensitivity 3, TransitionMs 1200; keeps language/theme/schedule.
+4. Maximized / large windows: center the page content with max width ~1100 px (scaled for DPI); cap the brightness pill height (~420 px scaled) and vertically center it in its card; no huge empty areas. Check at 960x620 and maximized.
+5. Every setting row on all pages gets a short secondary hint line in plain Turkish/English (I18n.T), e.g. "Yumuşak geçiş — Parlaklık telefondaki gibi yavaşça değişir." Keep wording short.
+
+dotnet build -c Release 0 errors/0 warnings (if errors are only in WebcamLightSensor.cs, say so). Run the exe briefly to confirm it opens. Tick 7.1-7.5 in YAPILACAKLAR.md (7.3 = learn banner).

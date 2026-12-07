@@ -1,0 +1,26 @@
+Project: D:\Projeler\AutoCamBrightness (C# .NET 10 WinForms, raw COM vtable style like WebcamLightSensor.cs). Task p11: reliable "camera in use by another app" detection.
+
+Problem (verified live on this PC, Windows 11 build 26300):
+- CameraUsageDetector reads HKCU ConsentStore\webcam\*\LastUsedTimeStart/Stop. On this build those values are NOT written
+  at all (Windows Camera app open, keys only have Value/LastSetTime). So detection always returns false.
+- Periodic run while Windows Camera app was open: TryMeasure failed with 0xC00D3704 and was logged as [ERR].
+
+Changes:
+1. Implement detection with the official Media Foundation API IMFSensorActivityMonitor (mfsensorgroup.dll /
+   MFCreateSensorActivityMonitor, Windows 10 1903+): create the monitor with an IMFSensorActivitiesReportCallback,
+   Start(), wait for the first report (max ~1500 ms), inspect each IMFSensorActivityReport for the selected camera
+   (match symbolic link / friendly name like the existing camera selection; if unsure, any video camera) and each
+   IMFSensorProcessActivity: if GetStreamingState is TRUE for a process id other than our own -> camera in use.
+   Stop() and release everything. Must be safe: any failure / timeout -> return "unknown" (treat as not in use), never throw.
+   Verify vtable indices against the Windows SDK headers (mfidl.h) and document them in comments.
+2. Keep the registry check as a secondary signal (OR), since older Windows builds still write it.
+3. Use the detector: periodic runs skip as now. ALSO the GUI "Şimdi Ayarla" / "Bu parlaklığı beğendim" and --auto runs:
+   if in use, do not touch camera controls; show/log "Kamera başka bir uygulamada kullanılıyor, ölçüm atlandı"
+   (I18n TR/EN).
+4. In WebcamLightSensor: map 0xC00D3704 (and MF_E_HW_ACQUIRED / device-in-use HRESULTs you can confirm from SDK) to a
+   distinct "camera busy" error so callers log it as [SKIP] camera busy instead of [ERR].
+5. Add a hidden CLI flag --camera-in-use that prints the detector result (monitor result, registry result, list of
+   streaming process ids/names) and exits 0, for testing.
+
+Build: dotnet build -c Release 0 errors 0 warnings. --selftest-bounds OK. Run --camera-in-use once and include output.
+Do not commit.

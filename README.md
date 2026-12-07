@@ -76,7 +76,16 @@ Most Windows laptops ship without a dedicated hardware Ambient Light Sensor (ALS
 | `AutoCamBrightness.exe --lang en` | Overrides UI/CLI language (`en`, `tr`, or `auto`) |
 
 ### Configuration (`config.json`)
-A `config.json` file is automatically generated next to `AutoCamBrightness.exe` on first run (see [`config.example.json`](config.example.json) for a documented template). All settings can also be edited directly from the **Manual Calibration** and **Advanced Settings** tabs.
+A `config.json` file is automatically generated in `%LOCALAPPDATA%\AutoCamBrightness\config.json` (falling back to the `AutoCamBrightness.exe` folder if unavailable) on first run (see [`config.example.json`](config.example.json) for a documented template). If an existing `config.json` (and `state.json`) sits next to the executable, it is migrated automatically on first launch. All settings can also be edited directly from the **Manual Calibration** and **Advanced Settings** tabs.
+
+Key transition & hysteresis options in `config.json`:
+
+| Option | Default | Range | Description |
+| :--- | :--- | :--- | :--- |
+| `SmoothTransition` | `true` | `true` / `false` | Enables or disables smooth ease-out brightness transitions (`false` = instant) |
+| `TransitionMs` | `1200` | `0–5000` ms | Smooth transition duration in milliseconds using cubic ease-out (`0` = instant) |
+| `MinChangeThreshold` | `2` | `0–25` % | Minimum brightness difference required before applying a change in `--auto` / `--now` / manual runs |
+| `PeriodicMinChangePercent` | `5` | `1–30` % | Periodic hysteresis threshold: `--periodic` only changes brightness when `|target - current| >= max(MinChangeThreshold, PeriodicMinChangePercent)` |
 
 ### License
 Released under the [MIT License](LICENSE). See the [Privacy Policy](PRIVACY.md): camera frames are never saved or transmitted, and the app has no network access.
@@ -133,6 +142,18 @@ Arka planda sürekli çalışan, görev çubuğunda veya sistem tepsisinde (tray
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\uninstall-task.ps1
    ```
+
+### Yapılandırma (`config.json`)
+İlk çalıştırmada `%LOCALAPPDATA%\AutoCamBrightness\config.json` konumunda (erişilemezse `AutoCamBrightness.exe` klasöründe) otomatik olarak bir `config.json` dosyası oluşturulur (örnek şablon için [`config.example.json`](config.example.json) dosyasına bakın). Önceki kurulumlardan kalma `AutoCamBrightness.exe` yanındaki `config.json` (ve varsa `state.json`) ilk açılışta otomatik olarak taşınır. Tüm ayarlar **Manuel Kalibrasyon** ve **Gelişmiş Ayarlar** sekmelerinden de doğrudan düzenlenebilir.
+
+`config.json` içindeki başlıca geçiş ve histerezis seçenekleri:
+
+| Seçenek | Varsayılan | Aralık | Açıklama |
+| :--- | :--- | :--- | :--- |
+| `SmoothTransition` | `true` | `true` / `false` | Yumuşak ease-out parlaklık geçişini açar veya kapatır (`false` = anlık) |
+| `TransitionMs` | `1200` | `0–5000` ms | Kübik ease-out yumuşak geçiş süresi (milisaniye; `0` = anlık) |
+| `MinChangeThreshold` | `2` | `0–25` % | `--auto` / `--now` / manuel çalıştırmada değişiklik uygulanması için gereken minimum parlaklık farkı |
+| `PeriodicMinChangePercent` | `5` | `1–30` % | Periyodik histerezis eşiği: `--periodic` yalnızca `|hedef - mevcut| >= max(MinChangeThreshold, PeriodicMinChangePercent)` olduğunda parlaklığı değiştirir |
 
 ### Lisans
 [MIT Lisansı](LICENSE) altında sunulmuştur. [Gizlilik Politikası](PRIVACY.md): kamera görüntüleri asla kaydedilmez veya gönderilmez, uygulama internete bağlanmaz.

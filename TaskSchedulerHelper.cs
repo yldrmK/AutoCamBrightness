@@ -210,9 +210,18 @@ public static class TaskSchedulerHelper
                 RedirectStandardError = true
             };
             using var p = Process.Start(psi)!;
-            string stdout = p.StandardOutput.ReadToEnd();
-            string stderr = p.StandardError.ReadToEnd();
-            p.WaitForExit(15000);
+            var stdoutTask = p.StandardOutput.ReadToEndAsync();
+            var stderrTask = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(15000))
+            {
+                try { p.Kill(entireProcessTree: true); } catch { }
+                output = I18n.T(
+                    "schtasks.exe timed out after 15 seconds.",
+                    "schtasks.exe 15 saniye sonra zaman aşımına uğradı.");
+                return -1;
+            }
+            string stdout = stdoutTask.GetAwaiter().GetResult();
+            string stderr = stderrTask.GetAwaiter().GetResult();
             output = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
             return p.ExitCode;
         }
